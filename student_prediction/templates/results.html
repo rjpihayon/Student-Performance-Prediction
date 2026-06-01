@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}Results – SPPS{% endblock %}
+
+{% block content %}
+<div class="page-header compact">
+  <div class="page-header-content">
+    <div class="step-pill">Step 4</div>
+    <h1 class="page-title">Model <span class="text-accent">Comparison & Results</span></h1>
+    <p class="page-subtitle">Evaluate and compare KNN, SVM, and ANN performance side by side.</p>
+  </div>
+</div>
+
+{% if not trained %}
+<div class="alert-banner alert-warning-custom">
+  <i class="bi bi-exclamation-triangle-fill me-2"></i>
+  No trained models found. <a href="{{ url_for('training') }}">Train the models first.</a>
+</div>
+{% else %}
+
+<!-- Summary bar -->
+<section class="section-block">
+  <div class="row g-3">
+    {% set best = namespace(name="", acc=0) %}
+    {% for name, m in results.items() %}
+      {% if m.accuracy > best.acc %}
+        {% set best.acc = m.accuracy %}
+        {% set best.name = name %}
+      {% endif %}
+    {% endfor %}
+
+    {% for name, m in results.items() %}
+    <div class="col-md-4">
+      <div class="metric-summary-card {{ name }}-card {% if name == best.name %}best-model{% endif %}">
+        {% if name == best.name %}<div class="best-badge"><i class="bi bi-trophy-fill me-1"></i>Best</div>{% endif %}
+        <div class="ms-header">
+          <span class="algo-tag {{ name }}-tag">{{ name | upper }}</span>
+        </div>
+        <div class="ms-metrics">
+          <div class="msm"><div class="msm-val">{{ "%.1f"|format(m.accuracy*100) }}%</div><div class="msm-lbl">Accuracy</div></div>
+          <div class="msm"><div class="msm-val">{{ "%.1f"|format(m.precision*100) }}%</div><div class="msm-lbl">Precision</div></div>
+          <div class="msm"><div class="msm-val">{{ "%.1f"|format(m.recall*100) }}%</div><div class="msm-lbl">Recall</div></div>
+          <div class="msm"><div class="msm-val">{{ "%.1f"|format(m.f1*100) }}%</div><div class="msm-lbl">F1-Score</div></div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- Charts row -->
+<section class="section-block">
+  <div class="row g-4">
+    <!-- Bar comparison -->
+    <div class="col-lg-7">
+      <div class="card-panel">
+        <h5 class="panel-title"><i class="bi bi-bar-chart-fill me-2"></i>Metric Comparison</h5>
+        <canvas id="compChart" height="220"></canvas>
+      </div>
+    </div>
+    <!-- Radar -->
+    <div class="col-lg-5">
+      <div class="card-panel">
+        <h5 class="panel-title"><i class="bi bi-pentagon-fill me-2"></i>Radar Overview</h5>
+        <canvas id="radarChart" height="220"></canvas>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Confusion matrices -->
+<section class="section-block">
+  <h2 class="section-title"><i class="bi bi-grid-3x3 me-2"></i>Confusion Matrices</h2>
+  <div class="row g-4">
+    {% for name, m in results.items() %}
+    <div class="col-md-4">
+      <div class="card-panel">
+        <h6 class="panel-title"><span class="algo-tag {{ name }}-tag">{{ name | upper }}</span></h6>
+        <div class="cm-grid">
+          <div></div>
+          <div class="cm-axis-label" colspan="2">Predicted</div>
+
+          <div class="cm-axis-label rotated">Actual</div>
+          <div class="cm-label">FAIL</div>
+          <div class="cm-label">PASS</div>
+
+          <div class="cm-label">FAIL</div>
+          <div class="cm-cell cm-tn">{{ m.tn }}<small>TN</small></div>
+          <div class="cm-cell cm-fp">{{ m.fp }}<small>FP</small></div>
+
+          <div class="cm-label">PASS</div>
+          <div class="cm-cell cm-fn">{{ m.fn }}<small>FN</small></div>
+          <div class="cm-cell cm-tp">{{ m.tp }}<small>TP</small></div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- Detailed table -->
+<section class="section-block">
+  <div class="card-panel">
+    <h5 class="panel-title"><i class="bi bi-table me-2"></i>Detailed Classification Report</h5>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th>Class</th>
+            <th>Precision</th>
+            <th>Recall</th>
+            <th>F1-Score</th>
+            <th>Support</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for name, m in results.items() %}
+          {% for cls in ['FAIL','PASS'] %}
+          <tr>
+            {% if loop.index == 1 %}
+            <td rowspan="2"><span class="algo-tag {{ name }}-tag">{{ name|upper }}</span></td>
+            {% endif %}
+            <td>{{ cls }}</td>
+            {% set clsdata = m.report[cls] %}
+            <td>{{ "%.3f"|format(clsdata.precision) }}</td>
+            <td>{{ "%.3f"|format(clsdata.recall) }}</td>
+            <td>{{ "%.3f"|format(clsdata['f1-score']) }}</td>
+            <td>{{ clsdata.support | int }}</td>
+          </tr>
+          {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<script>
+const R = {{ results | tojson }};
+const labels = Object.keys(R).map(k => k.toUpperCase());
+const colors = { knn:"#4ade80", svm:"#60a5fa", ann:"#f472b6" };
+const keys   = Object.keys(R);
+
+// ── Bar chart ─────────────────────────────────────────────────────────────────
+new Chart(document.getElementById("compChart"), {
+  type:"bar",
+  data:{
+    labels:["Accuracy","Precision","Recall","F1-Score"],
+    datasets: keys.map(k => ({
+      label: k.toUpperCase(),
+      data: [R[k].accuracy, R[k].precision, R[k].recall, R[k].f1].map(v=>+(v*100).toFixed(1)),
+      backgroundColor: colors[k] + "cc",
+      borderColor: colors[k],
+      borderWidth: 2,
+      borderRadius: 6,
+    }))
+  },
+  options:{
+    responsive:true,
+    scales:{
+      y:{ min:0, max:105, grid:{ color:"#1e293b" }, ticks:{ color:"#94a3b8", callback: v => v+"%" }},
+      x:{ grid:{ color:"#1e293b" }, ticks:{ color:"#94a3b8" }}
+    },
+    plugins:{ legend:{ labels:{ color:"#cbd5e1" }}}
+  }
+});
+
+// ── Radar chart ───────────────────────────────────────────────────────────────
+new Chart(document.getElementById("radarChart"), {
+  type:"radar",
+  data:{
+    labels:["Accuracy","Precision","Recall","F1-Score"],
+    datasets: keys.map(k => ({
+      label: k.toUpperCase(),
+      data: [R[k].accuracy, R[k].precision, R[k].recall, R[k].f1].map(v=>+(v*100).toFixed(1)),
+      backgroundColor: colors[k] + "33",
+      borderColor: colors[k],
+      borderWidth: 2,
+      pointBackgroundColor: colors[k],
+    }))
+  },
+  options:{
+    responsive:true,
+    scales:{
+      r:{
+        min:0, max:100,
+        grid:{ color:"#1e293b" },
+        ticks:{ color:"#64748b", backdropColor:"transparent" },
+        pointLabels:{ color:"#94a3b8", font:{ size:11 }}
+      }
+    },
+    plugins:{ legend:{ labels:{ color:"#cbd5e1" }}}
+  }
+});
+</script>
+
+{% endif %}
+{% endblock %}

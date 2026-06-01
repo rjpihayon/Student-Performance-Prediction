@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+{% block title %}Prediction – SPPS{% endblock %}
+
+{% block content %}
+<div class="page-header compact">
+  <div class="page-header-content">
+    <div class="step-pill">Step 3</div>
+    <h1 class="page-title">Student <span class="text-accent">Outcome Prediction</span></h1>
+    <p class="page-subtitle">Enter a student's academic profile to predict their performance.</p>
+  </div>
+</div>
+
+{% if not trained %}
+<div class="alert-banner alert-warning-custom">
+  <i class="bi bi-exclamation-triangle-fill me-2"></i>
+  Models not trained yet. <a href="{{ url_for('training') }}">Go to Training</a> and train the models first.
+</div>
+{% else %}
+
+<section class="section-block">
+  <div class="row g-4">
+
+    <!-- Input form -->
+    <div class="col-lg-5">
+      <div class="card-panel">
+        <h5 class="panel-title"><i class="bi bi-person-fill me-2"></i>Student Input</h5>
+
+        <div class="form-group-spps">
+          <label><i class="bi bi-clock-fill me-1"></i> Study Hours <small>(per day)</small></label>
+          <input type="number" id="study_hours" class="form-control-spps" value="6" min="0" max="12" step="0.5"/>
+          <div class="range-hint">0 – 12 hours</div>
+        </div>
+
+        <div class="form-group-spps">
+          <label><i class="bi bi-calendar-check-fill me-1"></i> Attendance <small>(%)</small></label>
+          <input type="number" id="attendance" class="form-control-spps" value="80" min="0" max="100"/>
+          <input type="range" id="attendanceRange" min="0" max="100" value="80" class="form-range mt-1"/>
+        </div>
+
+        <div class="form-group-spps">
+          <label><i class="bi bi-pencil-fill me-1"></i> Assignment Score</label>
+          <input type="number" id="assignment_score" class="form-control-spps" value="75" min="0" max="100"/>
+          <input type="range" id="assignRange" min="0" max="100" value="75" class="form-range mt-1"/>
+        </div>
+
+        <div class="form-group-spps">
+          <label><i class="bi bi-patch-question-fill me-1"></i> Quiz Score</label>
+          <input type="number" id="quiz_score" class="form-control-spps" value="70" min="0" max="100"/>
+          <input type="range" id="quizRange" min="0" max="100" value="70" class="form-range mt-1"/>
+        </div>
+
+        <div class="form-group-spps">
+          <label><i class="bi bi-journal-text me-1"></i> Final Exam Score</label>
+          <input type="number" id="final_exam_score" class="form-control-spps" value="72" min="0" max="100"/>
+          <input type="range" id="finalRange" min="0" max="100" value="72" class="form-range mt-1"/>
+        </div>
+
+        <button class="btn btn-accent w-100 mt-3" id="btnPredict">
+          <span id="predBtnText"><i class="bi bi-lightning-fill me-2"></i>Predict Performance</span>
+          <span id="predBtnSpinner" class="d-none">
+            <span class="spinner-border spinner-border-sm me-2"></span>Analyzing…
+          </span>
+        </button>
+
+        <!-- Quick presets -->
+        <div class="preset-row mt-3">
+          <small class="text-muted">Quick presets:</small><br/>
+          <button class="preset-btn" onclick="loadPreset(8,92,88,85,90)">High Achiever</button>
+          <button class="preset-btn" onclick="loadPreset(5,72,65,62,68)">Average Student</button>
+          <button class="preset-btn" onclick="loadPreset(1,30,28,25,22)">At-Risk Student</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Results panel -->
+    <div class="col-lg-7">
+      <div id="predResults" class="d-none">
+
+        <!-- Majority vote -->
+        <div class="verdict-card" id="verdictCard">
+          <div class="verdict-label">Predicted Outcome</div>
+          <div class="verdict-value" id="verdictValue">—</div>
+          <div class="verdict-sub" id="verdictSub"></div>
+        </div>
+
+        <!-- Per-model cards -->
+        <div class="row g-3 mt-1">
+          {% for m in [("knn","KNN","bi-diagram-3-fill"),("svm","SVM","bi-intersect"),("ann","ANN","bi-share-fill")] %}
+          <div class="col-md-4">
+            <div class="pred-model-card {{ m[0] }}-card" id="pred-{{ m[0] }}">
+              <span class="algo-tag {{ m[0] }}-tag"><i class="bi {{ m[2] }} me-1"></i>{{ m[1] }}</span>
+              <div class="pred-label" id="pred-{{ m[0] }}-label">—</div>
+              <div class="pred-conf" id="pred-{{ m[0] }}-conf"></div>
+              <div class="prob-bar-wrap">
+                <div class="prob-label-row">
+                  <small>FAIL</small><small>PASS</small>
+                </div>
+                <div class="prob-bar" id="pred-{{ m[0] }}-bar">
+                  <div class="prob-fail" id="pred-{{ m[0] }}-fail-fill"></div>
+                  <div class="prob-pass" id="pred-{{ m[0] }}-pass-fill"></div>
+                </div>
+                <div class="prob-label-row">
+                  <small id="pred-{{ m[0] }}-fail-pct">0%</small>
+                  <small id="pred-{{ m[0] }}-pass-pct">0%</small>
+                </div>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+
+        <!-- Input summary -->
+        <div class="card-panel mt-3">
+          <h6 class="panel-title"><i class="bi bi-list-check me-2"></i>Input Summary</h6>
+          <div id="inputSummary" class="input-summary-grid"></div>
+        </div>
+
+      </div>
+
+      <!-- Empty state -->
+      <div id="predEmpty" class="empty-state">
+        <i class="bi bi-lightning"></i>
+        <h4>Ready to Predict</h4>
+        <p>Fill in the student's profile on the left and click <strong>Predict Performance</strong>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function loadPreset(sh, att, asn, qz, fin){
+  document.getElementById("study_hours").value = sh;
+  document.getElementById("attendance").value = att;
+  document.getElementById("attendanceRange").value = att;
+  document.getElementById("assignment_score").value = asn;
+  document.getElementById("assignRange").value = asn;
+  document.getElementById("quiz_score").value = qz;
+  document.getElementById("quizRange").value = qz;
+  document.getElementById("final_exam_score").value = fin;
+  document.getElementById("finalRange").value = fin;
+}
+
+// Sync ranges ↔ inputs
+[["attendanceRange","attendance"],["assignRange","assignment_score"],
+ ["quizRange","quiz_score"],["finalRange","final_exam_score"]].forEach(([rid, iid]) => {
+  const range = document.getElementById(rid);
+  const inp   = document.getElementById(iid);
+  if(!range) return;
+  range.addEventListener("input", () => inp.value = range.value);
+  inp.addEventListener("input",   () => range.value = inp.value);
+});
+
+document.getElementById("btnPredict")?.addEventListener("click", async () => {
+  const btnText    = document.getElementById("predBtnText");
+  const btnSpinner = document.getElementById("predBtnSpinner");
+  btnText.classList.add("d-none");
+  btnSpinner.classList.remove("d-none");
+
+  const payload = {
+    study_hours:      parseFloat(document.getElementById("study_hours").value),
+    attendance:       parseFloat(document.getElementById("attendance").value),
+    assignment_score: parseFloat(document.getElementById("assignment_score").value),
+    quiz_score:       parseFloat(document.getElementById("quiz_score").value),
+    final_exam_score: parseFloat(document.getElementById("final_exam_score").value),
+  };
+
+  const resp = await fetch("/api/predict", {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify(payload)
+  });
+  const data = await resp.json();
+
+  btnText.classList.remove("d-none");
+  btnSpinner.classList.add("d-none");
+
+  if(data.status !== "ok"){ alert("Error: " + data.message); return; }
+
+  const p = data.prediction;
+  document.getElementById("predEmpty").classList.add("d-none");
+  document.getElementById("predResults").classList.remove("d-none");
+
+  // Verdict
+  const verdict = p.majority_vote;
+  const vCard = document.getElementById("verdictCard");
+  const vVal  = document.getElementById("verdictValue");
+  const vSub  = document.getElementById("verdictSub");
+  vVal.textContent = verdict;
+  vCard.className = "verdict-card " + (verdict === "PASS" ? "verdict-pass" : "verdict-fail");
+  const agreements = ["knn","svm","ann"].filter(m => p[m]?.label === verdict).length;
+  vSub.textContent = agreements + "/3 models agree";
+
+  // Per-model
+  ["knn","svm","ann"].forEach(m => {
+    const md = p[m];
+    if(!md) return;
+    document.getElementById(`pred-${m}-label`).textContent = md.label;
+    document.getElementById(`pred-${m}-conf`).textContent  = md.confidence + "% confidence";
+    document.getElementById(`pred-${m}-fail-fill`).style.width = md.prob_fail + "%";
+    document.getElementById(`pred-${m}-pass-fill`).style.width = md.prob_pass + "%";
+    document.getElementById(`pred-${m}-fail-pct`).textContent  = md.prob_fail + "%";
+    document.getElementById(`pred-${m}-pass-pct`).textContent  = md.prob_pass + "%";
+    document.getElementById(`pred-${m}`).classList.toggle("pred-pass", md.label === "PASS");
+    document.getElementById(`pred-${m}`).classList.toggle("pred-fail", md.label === "FAIL");
+  });
+
+  // Input summary
+  const labels = {
+    study_hours:"Study Hours", attendance:"Attendance (%)",
+    assignment_score:"Assignment Score", quiz_score:"Quiz Score", final_exam_score:"Final Exam Score"
+  };
+  const box = document.getElementById("inputSummary");
+  box.innerHTML = Object.entries(data.input).map(([k,v]) =>
+    `<div class="is-item"><span>${labels[k]||k}</span><strong>${v}</strong></div>`
+  ).join("");
+});
+</script>
+{% endblock %}

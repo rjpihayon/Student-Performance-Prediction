@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+{% block title %}Training – SPPS{% endblock %}
+
+{% block content %}
+<div class="page-header compact">
+  <div class="page-header-content">
+    <div class="step-pill">Step 2 → 3</div>
+    <h1 class="page-title">Preprocess & <span class="text-accent">Train Models</span></h1>
+    <p class="page-subtitle">Configure hyperparameters, preprocess data, then train KNN, SVM, and ANN.</p>
+  </div>
+</div>
+
+{% if not has_data %}
+<div class="alert-banner alert-warning-custom">
+  <i class="bi bi-exclamation-triangle-fill me-2"></i>
+  No dataset loaded. <a href="{{ url_for('dataset') }}">Go to Dataset page</a> first.
+</div>
+{% else %}
+
+<!-- Preprocessing + Hyperparameter config -->
+<section class="section-block">
+  <div class="row g-4">
+
+    <!-- Preprocessing -->
+    <div class="col-lg-4">
+      <div class="card-panel">
+        <h5 class="panel-title"><i class="bi bi-funnel-fill me-2"></i>Preprocessing</h5>
+        <div class="form-group-spps">
+          <label>Test Set Size</label>
+          <input type="range" id="testSize" min="10" max="40" value="20" class="form-range">
+          <div class="range-display">20%</div>
+        </div>
+        <div class="preprocess-steps mt-3">
+          <div class="pp-step active"><i class="bi bi-check-circle-fill me-2"></i>Handle missing values</div>
+          <div class="pp-step active"><i class="bi bi-check-circle-fill me-2"></i>Label encoding</div>
+          <div class="pp-step active"><i class="bi bi-check-circle-fill me-2"></i>Standard scaling</div>
+          <div class="pp-step active"><i class="bi bi-check-circle-fill me-2"></i>Train/test split</div>
+        </div>
+        <button class="btn btn-outline-accent w-100 mt-3" id="btnPreprocess">
+          <i class="bi bi-gear-fill me-2"></i>Run Preprocessing
+        </button>
+        <div id="prepSummary" class="mt-3 d-none"></div>
+      </div>
+    </div>
+
+    <!-- Hyperparameters -->
+    <div class="col-lg-8">
+      <div class="card-panel">
+        <h5 class="panel-title"><i class="bi bi-sliders me-2"></i>Hyperparameters</h5>
+        <div class="row g-3">
+
+          <!-- KNN -->
+          <div class="col-md-4">
+            <div class="hyperparam-card knn-card">
+              <div class="hp-header">
+                <span class="algo-tag knn-tag">KNN</span>
+              </div>
+              <div class="form-group-spps">
+                <label for="knnK">K Neighbors</label>
+                <input type="number" id="knnK" class="form-control-spps" value="5" min="1" max="20"/>
+              </div>
+            </div>
+          </div>
+
+          <!-- SVM -->
+          <div class="col-md-4">
+            <div class="hyperparam-card svm-card">
+              <div class="hp-header">
+                <span class="algo-tag svm-tag">SVM</span>
+              </div>
+              <div class="form-group-spps">
+                <label for="svmKernel">Kernel</label>
+                <select id="svmKernel" class="form-control-spps">
+                  <option value="rbf" selected>RBF</option>
+                  <option value="linear">Linear</option>
+                  <option value="poly">Polynomial</option>
+                </select>
+              </div>
+              <div class="form-group-spps mt-2">
+                <label for="svmC">C (Regularization)</label>
+                <input type="number" id="svmC" class="form-control-spps" value="1.0" step="0.1" min="0.1"/>
+              </div>
+            </div>
+          </div>
+
+          <!-- ANN -->
+          <div class="col-md-4">
+            <div class="hyperparam-card ann-card">
+              <div class="hp-header">
+                <span class="algo-tag ann-tag">ANN</span>
+              </div>
+              <div class="form-group-spps">
+                <label for="annEpochs">Epochs</label>
+                <input type="number" id="annEpochs" class="form-control-spps" value="50" min="10" max="200"/>
+              </div>
+              <div class="form-group-spps mt-2">
+                <label for="annUnits">Hidden Units</label>
+                <input type="number" id="annUnits" class="form-control-spps" value="32" min="8" max="128"/>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button class="btn btn-accent w-100 mt-4" id="btnTrain">
+          <span id="trainBtnText"><i class="bi bi-play-fill me-2"></i>Train All Models</span>
+          <span id="trainBtnSpinner" class="d-none">
+            <span class="spinner-border spinner-border-sm me-2"></span>Training… (may take ~30s for ANN)
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Training progress -->
+<div id="trainingProgress" class="section-block d-none">
+  <div class="card-panel">
+    <h5 class="panel-title"><i class="bi bi-activity me-2"></i>Training Progress</h5>
+    <div class="progress-row">
+      <div class="progress-item" id="prog-knn">
+        <span class="algo-tag knn-tag">KNN</span>
+        <div class="progress spps-progress"><div class="progress-bar knn-bar" style="width:0%"></div></div>
+        <span class="prog-status" id="stat-knn">Waiting…</span>
+      </div>
+      <div class="progress-item" id="prog-svm">
+        <span class="algo-tag svm-tag">SVM</span>
+        <div class="progress spps-progress"><div class="progress-bar svm-bar" style="width:0%"></div></div>
+        <span class="prog-status" id="stat-svm">Waiting…</span>
+      </div>
+      <div class="progress-item" id="prog-ann">
+        <span class="algo-tag ann-tag">ANN</span>
+        <div class="progress spps-progress"><div class="progress-bar ann-bar" style="width:0%"></div></div>
+        <span class="prog-status" id="stat-ann">Waiting…</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Results cards (shown after training) -->
+<div id="trainingResults" class="section-block d-none">
+  <h2 class="section-title"><i class="bi bi-clipboard-data me-2"></i>Training Results</h2>
+  <div class="row g-4" id="resultsRow"></div>
+  <div class="text-end mt-3">
+    <a href="{{ url_for('prediction') }}" class="btn btn-accent">
+      <i class="bi bi-lightning-fill me-2"></i>Go to Prediction
+    </a>
+  </div>
+</div>
+
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ── Range display ─────────────────────────────────────────────────────────────
+const testSizeRange = document.getElementById("testSize");
+if(testSizeRange){
+  const display = testSizeRange.nextElementSibling;
+  testSizeRange.addEventListener("input", () => display.textContent = testSizeRange.value + "%");
+}
+
+// ── Preprocessing ─────────────────────────────────────────────────────────────
+document.getElementById("btnPreprocess")?.addEventListener("click", async () => {
+  const btn = document.getElementById("btnPreprocess");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processing…';
+
+  const resp = await fetch("/api/preprocess", {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({ test_size: parseInt(testSizeRange.value) / 100 })
+  });
+  const data = await resp.json();
+
+  btn.disabled = false;
+  btn.innerHTML = '<i class="bi bi-gear-fill me-2"></i>Run Preprocessing';
+
+  const box = document.getElementById("prepSummary");
+  box.classList.remove("d-none");
+  if(data.status === "ok"){
+    const s = data.summary;
+    box.innerHTML = `
+      <div class="prep-done">
+        <i class="bi bi-check-circle-fill text-success me-2"></i>
+        <strong>Done!</strong> ${s.train_samples} train / ${s.test_samples} test samples
+        &nbsp;|&nbsp; ${s.features.length} features
+      </div>`;
+  } else {
+    box.innerHTML = `<div class="text-danger small">${data.message}</div>`;
+  }
+});
+
+// ── Training ──────────────────────────────────────────────────────────────────
+document.getElementById("btnTrain")?.addEventListener("click", async () => {
+  const btnText    = document.getElementById("trainBtnText");
+  const btnSpinner = document.getElementById("trainBtnSpinner");
+  const progDiv    = document.getElementById("trainingProgress");
+  const resDiv     = document.getElementById("trainingResults");
+
+  btnText.classList.add("d-none");
+  btnSpinner.classList.remove("d-none");
+  progDiv.classList.remove("d-none");
+  resDiv.classList.add("d-none");
+
+  // Animate progress bars
+  function setBar(id, pct, msg){
+    const bar = document.querySelector(`.${id}-bar`);
+    const stat = document.getElementById(`stat-${id}`);
+    if(bar) bar.style.width = pct + "%";
+    if(stat) stat.textContent = msg;
+  }
+
+  setBar("knn","33","Training…");
+  setBar("svm","10","Queued…");
+  setBar("ann","5","Queued…");
+
+  const resp = await fetch("/api/train", {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({
+      knn_k:      parseInt(document.getElementById("knnK").value),
+      svm_kernel: document.getElementById("svmKernel").value,
+      svm_c:      parseFloat(document.getElementById("svmC").value),
+      ann_epochs: parseInt(document.getElementById("annEpochs").value),
+      ann_units:  parseInt(document.getElementById("annUnits").value),
+    })
+  });
+  const data = await resp.json();
+
+  btnText.classList.remove("d-none");
+  btnSpinner.classList.add("d-none");
+
+  if(data.status !== "ok"){
+    alert("Training error: " + data.message);
+    return;
+  }
+
+  setBar("knn","100","Done ✓"); setBar("svm","100","Done ✓"); setBar("ann","100","Done ✓");
+
+  // Build result cards
+  const row = document.getElementById("resultsRow");
+  row.innerHTML = "";
+  const r = data.results;
+  const models = [
+    { key:"knn", label:"KNN",  icon:"bi-diagram-3-fill",  cls:"knn" },
+    { key:"svm", label:"SVM",  icon:"bi-intersect",       cls:"svm" },
+    { key:"ann", label:"ANN",  icon:"bi-share-fill",      cls:"ann" },
+  ];
+  models.forEach(m => {
+    const d = r[m.key];
+    const acc = (d.accuracy * 100).toFixed(1);
+    row.innerHTML += `
+      <div class="col-md-4">
+        <div class="result-card ${m.cls}-card">
+          <div class="rc-header">
+            <span class="algo-tag ${m.cls}-tag"><i class="bi ${m.icon} me-1"></i>${m.label}</span>
+            <span class="rc-acc">${acc}%</span>
+          </div>
+          <div class="rc-metrics">
+            <div class="rcm"><span>Precision</span><strong>${(d.precision*100).toFixed(1)}%</strong></div>
+            <div class="rcm"><span>Recall</span><strong>${(d.recall*100).toFixed(1)}%</strong></div>
+            <div class="rcm"><span>F1-Score</span><strong>${(d.f1*100).toFixed(1)}%</strong></div>
+          </div>
+          <div class="rc-cm">
+            <small>Confusion Matrix</small>
+            <div class="cm-mini">
+              <div class="cm-cell tn">TN:${d.tn}</div><div class="cm-cell fp">FP:${d.fp}</div>
+              <div class="cm-cell fn">FN:${d.fn}</div><div class="cm-cell tp">TP:${d.tp}</div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+  });
+
+  resDiv.classList.remove("d-none");
+});
+</script>
+{% endblock %}

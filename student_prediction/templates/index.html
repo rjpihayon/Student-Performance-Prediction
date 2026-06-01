@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Home – Student Performance Prediction System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-content">
+    <h1 class="page-title">Student Performance<br><span class="text-accent">Prediction System</span></h1>
+    <p class="page-subtitle">An AI-powered application that predicts student outcomes using three machine learning algorithms: KNN, SVM, and ANN.</p>
+  </div>
+  <div class="page-header-art">
+    <div class="hero-orb"></div>
+  </div>
+</div>
+
+<!-- Algorithm cards -->
+<section class="section-block">
+  <h2 class="section-title"><i class="bi bi-cpu me-2"></i>Machine Learning Algorithms</h2>
+  <div class="row g-4">
+
+    <div class="col-md-4">
+      <div class="algo-card algo-knn">
+        <div class="algo-icon"><i class="bi bi-diagram-3-fill"></i></div>
+        <h3>K-Nearest Neighbor</h3>
+        <p class="algo-abbr">KNN</p>
+        <p>Classifies a student by looking at the <em>k</em> most similar students in the training set and taking a majority vote.</p>
+        <ul class="algo-points">
+          <li>Non-parametric, instance-based</li>
+          <li>Tunable <em>k</em> neighbors</li>
+          <li>Euclidean distance metric</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="algo-card algo-svm">
+        <div class="algo-icon"><i class="bi bi-intersect"></i></div>
+        <h3>Support Vector Machine</h3>
+        <p class="algo-abbr">SVM</p>
+        <p>Finds the optimal hyperplane that maximises the margin between PASS and FAIL classes.</p>
+        <ul class="algo-points">
+          <li>Maximum-margin classifier</li>
+          <li>RBF / linear kernels</li>
+          <li>Robust to high dimensions</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="algo-card algo-ann">
+        <div class="algo-icon"><i class="bi bi-share-fill"></i></div>
+        <h3>Artificial Neural Network</h3>
+        <p class="algo-abbr">ANN</p>
+        <p>Multi-layer feedforward network trained with back-propagation to learn complex feature relationships.</p>
+        <ul class="algo-points">
+          <li>TensorFlow / Keras backend</li>
+          <li>ReLU + Dropout regularisation</li>
+          <li>Sigmoid output layer</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Workflow steps -->
+<section class="section-block">
+  <h2 class="section-title"><i class="bi bi-arrow-right-circle me-2"></i>Predictive Modeling Workflow</h2>
+  <div class="workflow-steps">
+    {% set steps = [
+      ("1","bi-database-fill","Dataset","Load & explore your student data"),
+      ("2","bi-funnel-fill","Preprocessing","Clean, encode, scale, and split"),
+      ("3","bi-cpu-fill","Training","Train KNN, SVM, and ANN models"),
+      ("4","bi-graph-up-arrow","Evaluation","Accuracy, F1, confusion matrix"),
+      ("5","bi-lightning-fill","Prediction","Predict any new student's outcome"),
+    ] %}
+    {% for num, icon, title, desc in steps %}
+    <div class="wf-step">
+      <div class="wf-num">{{ num }}</div>
+      <div class="wf-icon"><i class="bi {{ icon }}"></i></div>
+      <div class="wf-body">
+        <strong>{{ title }}</strong>
+        <span>{{ desc }}</span>
+      </div>
+      {% if not loop.last %}<div class="wf-arrow"><i class="bi bi-chevron-right"></i></div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- Input features -->
+<section class="section-block">
+  <h2 class="section-title"><i class="bi bi-input-cursor-text me-2"></i>Input Features</h2>
+  <div class="row g-3">
+    {% set feats = [
+      ("bi-clock-fill","Study Hours","Daily study time (0–12 hrs)","#4ade80"),
+      ("bi-calendar-check-fill","Attendance (%)","Class attendance rate","#60a5fa"),
+      ("bi-pencil-fill","Assignment Score","Average assignment marks (0–100)","#f472b6"),
+      ("bi-patch-question-fill","Quiz Score","Average quiz marks (0–100)","#fb923c"),
+      ("bi-journal-text","Final Exam Score","Final examination mark (0–100)","#a78bfa"),
+    ] %}
+    {% for icon, title, desc, color in feats %}
+    <div class="col-sm-6 col-lg-4">
+      <div class="feat-chip" style="--chip-color: {{ color }}">
+        <i class="bi {{ icon }}"></i>
+        <div>
+          <strong>{{ title }}</strong>
+          <small>{{ desc }}</small>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+    <div class="col-sm-6 col-lg-4">
+      <div class="feat-chip" style="--chip-color: #facc15">
+        <i class="bi bi-trophy-fill"></i>
+        <div>
+          <strong>Result (Target)</strong>
+          <small>PASS or FAIL (predicted)</small>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Quick-start CTA -->
+<section class="section-block">
+  <div class="cta-bar">
+    <div>
+      <h3>Ready to get started?</h3>
+      <p>Follow the workflow: load your dataset → train models → make predictions.</p>
+    </div>
+    <a href="{{ url_for('dataset') }}" class="btn btn-accent btn-lg">
+      <i class="bi bi-arrow-right-circle me-2"></i>Start with Dataset
+    </a>
+  </div>
+</section>
+{% endblock %}
